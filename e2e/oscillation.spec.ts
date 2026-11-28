@@ -132,6 +132,9 @@ test('runs a full-angle pendulum with optional air resistance and resets when ch
 test('pendulum keeps running past the old limit, settles with live drag, and rolls its graph', async ({
   page,
 }) => {
+  // Advancing many animation frames costs real CPU time with software WebGL in CI.
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1000, height: 800 });
   await page.clock.install();
   await page.goto('/#/experiments/simple-pendulum');
   await page.getByLabel('Mass', { exact: true }).fill('0.2');
