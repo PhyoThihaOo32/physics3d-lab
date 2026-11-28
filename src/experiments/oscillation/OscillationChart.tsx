@@ -42,9 +42,7 @@ export function OscillationChart({
     >
       <div className="oscillation-chart-heading">
         <h2>{pendulum ? 'Angle' : 'Displacement'} over time</h2>
-        <span>
-          {Math.max(0, reading.crossings.length - 1)} measured cycles
-        </span>
+        <span>{Math.max(0, reading.crossings.length - 1)} measured cycles</span>
       </div>
       <svg
         viewBox={`0 0 ${width} 158`}
