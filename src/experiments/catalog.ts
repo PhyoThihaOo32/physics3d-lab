@@ -81,6 +81,25 @@ export const experiments: readonly ExperimentRegistration[] = [
     load: () => import('./projectile-motion/ProjectilePage'),
   },
   {
+    id: 'ballistic-cart',
+    labId: 'motion',
+    title: 'Ball and moving cart',
+    topic: 'Relative motion',
+    description:
+      'Launch a ball upward from a moving cart and catch it in the same basket.',
+    objectives: [
+      'Explain why the ball keeps the cart’s horizontal velocity.',
+      'Compare a projectile’s path in the ground and cart frames.',
+    ],
+    measurements: [
+      'Ball and cart position',
+      'Velocity components',
+      'Catch time',
+    ],
+    status: 'available',
+    load: () => import('./ballistic-cart/BallisticCartPage'),
+  },
+  {
     id: 'vector-lab',
     labId: 'vectors',
     title: 'Vector Mathematics Lab',
