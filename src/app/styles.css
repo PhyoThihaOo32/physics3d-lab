@@ -31,6 +31,9 @@
 [data-lab='rotation'] {
   --accent: #a2e4d8;
 }
+[data-lab='oscillation'] {
+  --accent: #edc58f;
+}
 .app-shell {
   min-height: 100vh;
   background: radial-gradient(

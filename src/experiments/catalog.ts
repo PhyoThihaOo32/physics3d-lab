@@ -40,10 +40,81 @@ export const labs: readonly LabDefinition[] = [
       'Explore when angular momentum is conserved.',
     ],
   },
+  {
+    id: 'oscillation',
+    title: 'Oscillation',
+    category: 'MECHANICS',
+    symbol: '∿',
+    description:
+      'Explore springs, pendulums, and how resistance changes their motion.',
+    objectives: [
+      'Connect restoring forces to repeated motion and period.',
+      'Compare energy conservation with damping and air resistance.',
+    ],
+  },
 ];
 
 /** Metadata stays lightweight. An experiment's renderer and physics load only when opened. */
 export const experiments: readonly ExperimentRegistration[] = [
+  {
+    id: 'horizontal-spring',
+    labId: 'oscillation',
+    title: 'Horizontal spring',
+    topic: 'Mass–spring oscillation',
+    description:
+      'Stretch a spring on a frictionless track, then compare damping strengths.',
+    objectives: [
+      'Relate mass and stiffness to period.',
+      'Compare lossless, light, critical, and strong damping.',
+    ],
+    measurements: ['Displacement', 'Speed', 'Period', 'Mechanical energy'],
+    status: 'available',
+    load: () =>
+      import('./oscillation/OscillationPage').then((module) => ({
+        default: module.HorizontalSpringPage,
+      })),
+  },
+  {
+    id: 'vertical-spring',
+    labId: 'oscillation',
+    title: 'Vertical spring',
+    topic: 'Gravity and equilibrium',
+    description:
+      'Hang a mass from a spring and see how gravity shifts its equilibrium.',
+    objectives: [
+      'Measure equilibrium stretch mg/k.',
+      'Compare vertical and horizontal spring periods and energy loss.',
+    ],
+    measurements: [
+      'Gravity stretch',
+      'Displacement',
+      'Period',
+      'Mechanical energy',
+    ],
+    status: 'available',
+    load: () =>
+      import('./oscillation/OscillationPage').then((module) => ({
+        default: module.VerticalSpringPage,
+      })),
+  },
+  {
+    id: 'simple-pendulum',
+    labId: 'oscillation',
+    title: 'Simple pendulum',
+    topic: 'Pendulum motion',
+    description:
+      'Change length and release angle, with air resistance on or off.',
+    objectives: [
+      'Compare length, gravity, and amplitude effects on period.',
+      'Observe energy dissipate through air resistance.',
+    ],
+    measurements: ['Angle', 'Speed', 'Period', 'Mechanical energy'],
+    status: 'available',
+    load: () =>
+      import('./oscillation/OscillationPage').then((module) => ({
+        default: module.SimplePendulumPage,
+      })),
+  },
   {
     id: freeFallExperiment.id,
     labId: 'motion',

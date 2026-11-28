@@ -24,6 +24,15 @@ function LabIllustration({ labId }: { labId: string }) {
           <span className="rotation-point" />
         </div>
       )}
+      {labId === 'oscillation' && (
+        <div className="lab-diagram oscillation-diagram">
+          <span className="oscillation-preview-support" />
+          <span className="oscillation-preview-string">
+            <span className="oscillation-preview-bob" />
+          </span>
+          <span className="oscillation-preview-equilibrium" />
+        </div>
+      )}
     </div>
   );
 }

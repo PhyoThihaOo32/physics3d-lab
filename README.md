@@ -21,23 +21,38 @@ Open the URL printed by Vite, then choose **Motion → Free fall**. Trials start
 
 Editing a field does not change the active trial until applied. Applying settings creates a fresh paused physics world. Free Fall releases from rest; Projectile Motion has adjustable launch velocity. Inputs accept mass 0.1–10 kg, center height 1–10 m, and gravity magnitude 0–20 m/s²; blank, non-finite, and out-of-range values are rejected.
 
+## Oscillation lab
+
+Open **Oscillation** from the directory, then choose **Horizontal spring**, **Vertical spring**, or **Simple pendulum**. Set mass, spring stiffness or string length, initial displacement or angle, and gravity where relevant. Setup changes immediately move the model and start a fresh paused trial. **Release**, **Pause/Resume**, **Reset trial**, playback speed, and camera controls are available in each experiment.
+
+- Springs use `m ẍ + b ẋ + kx = 0` with `b = 2ζ√(mk)`. Damping can be off, light (`ζ = 0.12`), critical (`ζ = 1`), or strong (`ζ = 1.8`). Critical and strong damping return without oscillating; their period is displayed as unavailable.
+- The vertical spring marks its unstretched position and equilibrium, shifted by `mg/k`. Displacement is positive downward from equilibrium. Potential energy includes gravity and spring elasticity, with zero at equilibrium.
+- The pendulum solves the full `sin θ` equation, including releases up to 60°. Optional quadratic air resistance uses `F = −c v|v|`, with `c = 0.03`, `0.12`, or `0.45 kg/m`. The ideal reference period uses the finite-angle elliptic integral evaluated by AGM. With drag, the measured period can change as the swing decays.
+- A fourth-order Runge–Kutta solver uses substeps no larger than `1/480 s`. Each trial lasts eight ideal periods. The graph records integrated positions, and measured periods come from successive equilibrium crossings in the same direction. No measured period appears until two crossings are recorded.
+- Readouts show displacement/angle, linear speed, measured period, and mechanical energy. Model details include dissipated energy, coefficients, assumptions, and OpenStax references. With resistance off, energy is conserved to numerical precision; with resistance on, mechanical energy decreases.
+
+Physics tests compare against analytical undamped, underdamped, critical, and overdamped spring solutions, finite-angle pendulum periods, energy conservation/loss, and frame-independent integration. Browser tests cover all three experiments, controls, reset, navigation, replay, and mobile overflow.
+
 ## Keyboard camera controls
 
 Click the 3D view, or Tab to it, to activate keyboard panning. **↑ / ↓ / ← / →** move the view in screen space; **< / >** also pan left/right. Hold a key for continuous movement. A focus outline identifies the active view; **Esc** releases it and Tab continues to the next control. Keys pressed in number fields retain their normal editing behavior. Camera presets restore framing after panning. These controls work in all four experiments, including while paused, and do not apply forces or change physical measurements. A keyboard-visible **Skip to main content** link bypasses the header without changing the current experiment.
 
 ## Organization and navigation
 
-- A **lab** groups a physics topic: Motion, Vectors, or Rotation.
+- A **lab** groups a physics topic: Motion, Vectors, Rotation, or Oscillation.
 - An **experiment** is a specific physical investigation within a lab.
 - A **trial** is one run using selected initial conditions.
 - Automated developer tests remain in `src/tests/` and `e2e/`; they are separate from student experiments.
 
-| Lab      | Experiment             | Status    |
-| -------- | ---------------------- | --------- |
-| Motion   | Free fall              | Available |
-| Motion   | Projectile motion      | Available |
-| Vectors  | Vector Mathematics Lab | Available |
-| Rotation | Spinning ballet dancer | Available |
+| Lab         | Experiment             | Status    |
+| ----------- | ---------------------- | --------- |
+| Motion      | Free fall              | Available |
+| Motion      | Projectile motion      | Available |
+| Vectors     | Vector Mathematics Lab | Available |
+| Rotation    | Spinning ballet dancer | Available |
+| Oscillation | Horizontal spring      | Available |
+| Oscillation | Vertical spring        | Available |
+| Oscillation | Simple pendulum        | Available |
 
 The app opens to the directory. Bookmarkable hash URLs work on static hosting without server rewrite rules:
 
@@ -46,10 +61,14 @@ The app opens to the directory. Bookmarkable hash URLs work on static hosting wi
 /#/labs/motion
 /#/labs/vectors
 /#/labs/rotation
+/#/labs/oscillation
 /#/experiments/free-fall
 /#/experiments/projectile-motion
 /#/experiments/vector-lab
 /#/experiments/angular-momentum
+/#/experiments/horizontal-spring
+/#/experiments/vertical-spring
+/#/experiments/simple-pendulum
 ```
 
 Breadcrumbs, the All labs link, and browser Back/Forward support navigation. Planned experiments have an explanatory preview with no simulation controls. Unknown routes show a recovery link. Leaving an experiment releases the scene and resets its measurement/simulation stores; returning starts a new paused trial with defaults. No results are saved across visits.
