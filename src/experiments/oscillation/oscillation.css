@@ -102,9 +102,12 @@
   border: 1px solid var(--border);
   border-radius: var(--panel-radius);
   background: var(--surface);
+  gap: 0;
+  padding: 0;
 }
 .oscillation-measurements .measurement {
   min-width: 0;
+  padding: 16px 18px;
 }
 .oscillation-measurements .measurement:last-child {
   border-right: 0;
