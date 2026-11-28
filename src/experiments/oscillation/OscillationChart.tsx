@@ -26,7 +26,8 @@ export function OscillationChart({
     ? (reading.settings.angle * Math.PI) / 180
     : reading.settings.amplitude;
   const extent = pendulum ? reading.settings.angle : amplitude;
-  const x = (t: number) => 52 + (t / duration) * (width - 68);
+  const start = pendulum ? Math.max(0, reading.time - duration) : 0;
+  const x = (t: number) => 52 + ((t - start) / duration) * (width - 68);
   const y = (q: number) => 72 - (q / amplitude) * 49;
   const path = history
     .map(
@@ -42,7 +43,7 @@ export function OscillationChart({
     >
       <div className="oscillation-chart-heading">
         <h2>{pendulum ? 'Angle' : 'Displacement'} over time</h2>
-        <span>{Math.max(0, reading.crossings.length - 1)} measured cycles</span>
+        <span>{Math.max(0, reading.crossingCount - 1)} measured cycles</span>
       </div>
       <svg
         viewBox={`0 0 ${width} 158`}
@@ -53,6 +54,11 @@ export function OscillationChart({
           Recorded motion; dashed markers show successive crossings in the same
           direction.
         </title>
+        <defs>
+          <clipPath id="oscillation-trace-window">
+            <rect x="52" y="16" width={Math.max(0, width - 68)} height="112" />
+          </clipPath>
+        </defs>
         {[23, 72, 121].map((row) => (
           <line
             key={row}
@@ -75,7 +81,7 @@ export function OscillationChart({
             {pendulum ? value.toFixed(0) : value.toFixed(2)}
           </text>
         ))}
-        {[0, duration / 2, duration].map((t, i) => (
+        {[start, start + duration / 2, start + duration].map((t, i) => (
           <text
             key={i}
             x={x(t)}
@@ -85,18 +91,23 @@ export function OscillationChart({
             {t.toFixed(1)} s
           </text>
         ))}
-        {reading.crossings.slice(1).map((t) => (
-          <line
-            key={t}
-            x1={x(t)}
-            x2={x(t)}
-            y1="18"
-            y2="125"
-            strokeDasharray="3 6"
-            className="oscillation-chart-grid"
-          />
-        ))}
-        <path d={path} fill="none" className="oscillation-trace" />
+        <g clipPath="url(#oscillation-trace-window)">
+          {reading.crossings
+            .slice(1)
+            .filter((t) => t >= start)
+            .map((t) => (
+              <line
+                key={t}
+                x1={x(t)}
+                x2={x(t)}
+                y1="18"
+                y2="125"
+                strokeDasharray="3 6"
+                className="oscillation-chart-grid"
+              />
+            ))}
+          <path d={path} fill="none" className="oscillation-trace" />
+        </g>
         <circle
           cx={x(reading.time)}
           cy={y(reading.q)}

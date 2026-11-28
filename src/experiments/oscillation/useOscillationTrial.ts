@@ -3,7 +3,8 @@ import {
   advanceOscillation,
   createOscillationTrial,
   defaultOscillationSettings,
-  undampedPeriod,
+  oscillationGraphWindow,
+  setPendulumAirResistance,
   type OscillationKind,
   type OscillationSettings,
 } from '../../physics/equations/oscillation';
@@ -33,8 +34,12 @@ export function useOscillationTrial(kind: OscillationKind) {
   const advance = useCallback(
     (elapsed: number) => {
       const before = trial.current.time;
-      const duration = 8 * undampedPeriod(trial.current.settings);
-      const remaining = Math.max(0, duration - before);
+      const settings = trial.current.settings;
+      const duration = oscillationGraphWindow(settings);
+      const remaining =
+        settings.kind === 'pendulum'
+          ? Infinity
+          : Math.max(0, duration - before);
       trial.current = advanceOscillation(
         trial.current,
         Math.min(elapsed, remaining),
@@ -45,6 +50,13 @@ export function useOscillationTrial(kind: OscillationKind) {
         remaining <= elapsed
       ) {
         history.current.push({ time: after, q: trial.current.q });
+        // Retain one sample before the rolling window for a continuous boundary.
+        if (settings.kind === 'pendulum') {
+          const first = history.current.findIndex(
+            (point) => point.time >= after - duration,
+          );
+          if (first > 1) history.current.splice(0, first - 1);
+        }
       }
       if (
         Math.floor(before * 10) !== Math.floor(after * 10) ||
@@ -52,6 +64,13 @@ export function useOscillationTrial(kind: OscillationKind) {
       )
         publish();
       if (remaining <= elapsed) useSimulationStore.getState().setRunning(false);
+    },
+    [publish],
+  );
+  const changeAirResistance = useCallback(
+    (coefficient: number) => {
+      trial.current = setPendulumAirResistance(trial.current, coefficient);
+      publish();
     },
     [publish],
   );
@@ -70,7 +89,8 @@ export function useOscillationTrial(kind: OscillationKind) {
     getTrial,
     publish,
     restart,
+    changeAirResistance,
     advance,
-    duration: 8 * undampedPeriod(reading.settings),
+    duration: oscillationGraphWindow(reading.settings),
   };
 }

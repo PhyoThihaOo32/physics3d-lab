@@ -52,6 +52,20 @@
   align-items: center;
   gap: 9px;
 }
+.oscillation-resistance > .oscillation-air-control:first-child {
+  display: grid;
+  margin: 0;
+}
+.oscillation-air-control input[type='range'] {
+  width: 100%;
+  height: auto;
+}
+.oscillation-air-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
 .oscillation-resistance input {
   width: 17px;
   height: 17px;

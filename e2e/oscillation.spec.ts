@@ -99,10 +99,15 @@ test('runs a full-angle pendulum with optional air resistance and resets when ch
     timeout: 15000,
   });
   await expect(page.getByTestId('oscillation-energy')).toHaveText('4.905');
-  await page.getByLabel('Air resistance', { exact: true }).check();
-  await page.getByLabel('Resistance strength').selectOption('strong');
+  const timeBeforeDrag = Number(await page.getByTestId('time').textContent());
+  await page
+    .getByRole('slider', { name: 'Air resistance', exact: true })
+    .fill('1.37');
+  expect(
+    Number(await page.getByTestId('time').textContent()),
+  ).toBeGreaterThanOrEqual(timeBeforeDrag);
   await expect(page.getByText('Undamped reference period')).toBeVisible();
-  await page.getByRole('button', { name: /Release/ }).click();
+  await expect(page.getByRole('button', { name: /Pause/ })).toBeVisible();
   await expect
     .poll(
       async () =>
@@ -122,6 +127,70 @@ test('runs a full-angle pendulum with optional air resistance and resets when ch
   ).toBeVisible();
   await expect(page.getByTestId('time')).toHaveText('0.00');
   expect(errors).toEqual([]);
+});
+
+test('pendulum keeps running past the old limit, settles with live drag, and rolls its graph', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/#/experiments/simple-pendulum');
+  await page.getByLabel('Mass', { exact: true }).fill('0.2');
+  await page.getByLabel('String length', { exact: true }).fill('0.5');
+  await page.getByLabel('Gravity', { exact: true }).fill('20');
+  await page.getByLabel('Playback speed').selectOption('2');
+  const air = page.getByRole('slider', { name: 'Air resistance', exact: true });
+  await expect(
+    page.getByRole('combobox', { name: 'Resistance strength' }),
+  ).toHaveCount(0);
+  await page.clock.runFor(500);
+  await page.getByRole('button', { name: /Release/ }).click();
+  await page.clock.runFor(5000);
+  expect(Number(await page.getByTestId('time').textContent())).toBeGreaterThan(
+    9,
+  );
+  const before = Number(await page.getByTestId('time').textContent());
+  await air.fill('1.2');
+  expect(
+    Number(await page.getByTestId('time').textContent()),
+  ).toBeGreaterThanOrEqual(before);
+  await page.clock.runFor(3000);
+  await expect(page.getByText('At equilibrium', { exact: true })).toBeVisible({
+    timeout: 15000,
+  });
+  await expect(page.getByTestId('oscillation-position')).toHaveText('0.0');
+  await expect(page.getByTestId('oscillation-speed')).toHaveText('0.000');
+  await expect(page.getByTestId('oscillation-energy')).toHaveText('0.000');
+  await page.clock.runFor(4000);
+  expect(Number(await page.getByTestId('time').textContent())).toBeGreaterThan(
+    22,
+  );
+  await expect(page.getByRole('button', { name: /Pause/ })).toBeVisible();
+  await page.getByRole('button', { name: /Pause/ }).click();
+  const frozen = await page.getByTestId('time').textContent();
+  await air.fill('0.37');
+  await air.press('ArrowRight');
+  await expect(air).toHaveValue('0.38');
+  await expect(page.getByTestId('time')).toHaveText(frozen!);
+  const chart = page.getByRole('region', { name: 'Recorded oscillation' });
+  const firstTimeTick = chart.locator('svg text').nth(3);
+  expect(
+    parseFloat((await firstTimeTick.textContent()) ?? '0'),
+  ).toBeGreaterThan(0);
+  expect(
+    (await chart.locator('path.oscillation-trace').getAttribute('d'))!.match(
+      /[ML]/g,
+    )!.length,
+  ).toBeLessThan(1000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(air).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole('button', { name: 'Reset trial', exact: true }).click();
+  await expect(page.getByTestId('time')).toHaveText('0.00');
+  await expect(air).toHaveValue('0.38');
 });
 
 test('replays a completed trial and fits all oscillation experiments on mobile', async ({

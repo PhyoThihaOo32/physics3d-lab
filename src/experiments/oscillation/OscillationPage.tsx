@@ -9,7 +9,8 @@ import {
   dampingCoefficient,
   gravityStretch,
   measureOscillation,
-  PENDULUM_DRAG,
+  MAX_PENDULUM_AIR_RESISTANCE,
+  pendulumAtEquilibrium,
   predictedOscillationPeriod,
   SPRING_DAMPING,
   type OscillationKind,
@@ -31,22 +32,33 @@ const EXPERIMENTS = [
 ] as const;
 
 function OscillationPage({ kind }: { kind: OscillationKind }) {
-  const { reading, history, getTrial, publish, restart, advance, duration } =
-    useOscillationTrial(kind);
+  const {
+    reading,
+    history,
+    getTrial,
+    publish,
+    restart,
+    advance,
+    duration,
+    changeAirResistance,
+  } = useOscillationTrial(kind);
   const running = useSimulationStore((state) => state.running);
   const [springStrength, setSpringStrength] =
     useState<keyof typeof SPRING_DAMPING>('light');
-  const [airStrength, setAirStrength] =
-    useState<keyof typeof PENDULUM_DRAG>('light');
   const s = reading.settings;
+  const { mass, stiffness, amplitude, length, gravity } = s;
   const pendulum = kind === 'pendulum';
   const values = measureOscillation(reading);
   // Discard integration roundoff far below the readout's 0.001 J precision.
   const displayedEnergy = Math.round(values.energy * 1e8) / 1e8;
   const predicted = predictedOscillationPeriod(s);
   const resistance = pendulum ? s.dragCoefficient > 0 : s.dampingRatio > 0;
-  const complete = reading.time >= duration - 1e-8;
-  const framing = useMemo(() => oscillationFraming(s), [s]);
+  const complete = !pendulum && reading.time >= duration - 1e-8;
+  const framing = useMemo(
+    () =>
+      oscillationFraming({ kind, mass, stiffness, amplitude, length, gravity }),
+    [kind, mass, stiffness, amplitude, length, gravity],
+  );
   const title = EXPERIMENTS.find((item) => item.kind === kind)!.title;
   const change = (patch: Partial<OscillationSettings>) =>
     restart({ ...s, ...patch });
@@ -180,76 +192,82 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
             </label>
           ))}
           <div className="oscillation-resistance">
-            <label>
-              <input
-                type="checkbox"
-                checked={resistance}
-                onChange={(event) =>
-                  change(
-                    pendulum
-                      ? {
-                          dragCoefficient: event.target.checked
-                            ? PENDULUM_DRAG[airStrength]
-                            : 0,
-                        }
-                      : {
-                          dampingRatio: event.target.checked
-                            ? SPRING_DAMPING[springStrength]
-                            : 0,
-                        },
-                  )
-                }
-              />
-              {pendulum ? 'Air resistance' : 'Damping'}
-            </label>
-            {resistance ? (
-              <label className="oscillation-strength">
-                <span className="sr-only">Resistance strength</span>
-                <select
-                  aria-label="Resistance strength"
-                  value={pendulum ? airStrength : springStrength}
-                  onChange={(event) => {
-                    if (pendulum) {
-                      const value = event.target
-                        .value as keyof typeof PENDULUM_DRAG;
-                      setAirStrength(value);
-                      change({ dragCoefficient: PENDULUM_DRAG[value] });
-                    } else {
-                      const value = event.target
-                        .value as keyof typeof SPRING_DAMPING;
-                      setSpringStrength(value);
-                      change({ dampingRatio: SPRING_DAMPING[value] });
-                    }
-                  }}
-                >
-                  {pendulum ? (
-                    <>
-                      <option value="light">Light air resistance</option>
-                      <option value="medium">Medium air resistance</option>
-                      <option value="strong">Strong air resistance</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="light">Light damping</option>
-                      <option value="critical">Critical damping</option>
-                      <option value="strong">Strong damping</option>
-                    </>
-                  )}
-                </select>
+            {pendulum ? (
+              <label
+                className="dancer-mode oscillation-air-control"
+                htmlFor="oscillation-air-resistance"
+              >
+                <span className="spin-range-label">
+                  Air resistance
+                  <output data-testid="oscillation-air-value">
+                    {f(s.dragCoefficient, 2)} N·s/m
+                  </output>
+                </span>
+                <input
+                  id="oscillation-air-resistance"
+                  className="spin-range"
+                  aria-label="Air resistance"
+                  type="range"
+                  min="0"
+                  max={MAX_PENDULUM_AIR_RESISTANCE}
+                  step="0.01"
+                  value={s.dragCoefficient}
+                  onChange={(event) =>
+                    changeAirResistance(event.target.valueAsNumber)
+                  }
+                />
+                <span className="oscillation-air-scale">
+                  <span>None</span>
+                  <span>More</span>
+                </span>
               </label>
             ) : (
-              <span className="oscillation-lossless">
-                {pendulum
-                  ? 'No air resistance or pivot friction'
-                  : 'Frictionless · no energy loss'}
-              </span>
+              <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={resistance}
+                    onChange={(event) =>
+                      change({
+                        dampingRatio: event.target.checked
+                          ? SPRING_DAMPING[springStrength]
+                          : 0,
+                      })
+                    }
+                  />
+                  Damping
+                </label>
+                {resistance ? (
+                  <label className="oscillation-strength">
+                    <span className="sr-only">Resistance strength</span>
+                    <select
+                      aria-label="Resistance strength"
+                      value={springStrength}
+                      onChange={(event) => {
+                        const value = event.target
+                          .value as keyof typeof SPRING_DAMPING;
+                        setSpringStrength(value);
+                        change({ dampingRatio: SPRING_DAMPING[value] });
+                      }}
+                    >
+                      <>
+                        <option value="light">Light damping</option>
+                        <option value="critical">Critical damping</option>
+                        <option value="strong">Strong damping</option>
+                      </>
+                    </select>
+                  </label>
+                ) : (
+                  <span className="oscillation-lossless">
+                    Frictionless · no energy loss
+                  </span>
+                )}
+              </>
             )}
           </div>
           <div className="oscillation-prediction">
             <span>
-              {pendulum && resistance
-                ? 'Undamped reference period'
-                : 'Predicted period'}
+              {pendulum ? 'Undamped reference period' : 'Predicted period'}
             </span>
             <output data-testid="oscillation-predicted">
               {predicted === null ? 'No oscillation' : `${f(predicted, 3)} s`}
@@ -260,7 +278,6 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
             allowSpeed
             onReset={() => {
               setSpringStrength('light');
-              setAirStrength('light');
               restart(defaultOscillationSettings(kind));
             }}
           />
@@ -271,7 +288,9 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
             complete
               ? 'Trial complete'
               : running
-                ? 'Running'
+                ? pendulum && pendulumAtEquilibrium(reading)
+                  ? 'At equilibrium'
+                  : 'Running'
                 : reading.time > 0
                   ? 'Paused'
                   : 'Ready to release'
@@ -313,7 +332,11 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
               ? 'Length: pivot to bob centre'
               : 'Displacement measured from equilibrium'}
         </span>
-        <span>Setup changes start a fresh trial.</span>
+        <span>
+          {pendulum
+            ? 'Air resistance adjusts live. Other changes start a fresh trial.'
+            : 'Setup changes start a fresh trial.'}
+        </span>
       </div>
       <div
         className="measurements oscillation-measurements"
@@ -354,12 +377,12 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
         <div>
           <p>
             {pendulum
-              ? 'θ̈ = −(g/ℓ) sin θ − (cℓ/m) θ̇|θ̇|. A point bob on a taut, massless string; no pivot friction. Air drag opposes motion: F = −c v|v|.'
+              ? 'θ̈ = −(g/ℓ) sin θ − (b/m) θ̇. A point bob on a taut, massless string; no pivot friction. Air resistance uses a linear viscous approximation, F = −b v, appropriate for demonstrating low-speed damping.'
               : 'm ẍ + b ẋ + kx = 0. The ideal massless spring can stretch or compress. Damping is viscous resistance, F = −b v.'}
           </p>
           <p>
             {pendulum
-              ? `Air drag coefficient c = ${f(s.dragCoefficient, 2)} kg/m. The ideal reference period includes the full release angle. With drag, the measured period can change as the swing decays.`
+              ? `Air resistance b = ${f(s.dragCoefficient, 2)} N·s/m. Changing it preserves motion and elapsed time. Zero gives a lossless swing. The ideal reference period includes the full release angle; the measured period can change as the swing decays.`
               : `Damping ratio ζ = ${f(s.dampingRatio, 2)} · b = ${f(dampingCoefficient(s), 2)} N·s/m. Light damping oscillates; critical and strong damping return without overshooting.`}
           </p>
           {kind === 'vertical' && (
@@ -377,7 +400,10 @@ function OscillationPage({ kind }: { kind: OscillationKind }) {
             J. Amber: restoring force
             {kind === 'vertical' ? ' (spring + gravity)' : ''}. Teal: velocity.
             Measured period uses two equilibrium crossings in the same
-            direction. Each trial records eight ideal periods.
+            direction.{' '}
+            {pendulum
+              ? 'The pendulum runs until you pause or reset it. The graph shows a rolling time window. “At equilibrium” means motion is below the readout resolution; the solver continues without snapping to zero.'
+              : 'Each trial records eight ideal periods.'}
           </p>
           <a
             href={

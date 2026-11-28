@@ -5,9 +5,15 @@ import {
 } from '../../physics/equations/oscillation';
 
 export const OSCILLATION_TOP = 2.4;
-export const bodySize = (s: OscillationSettings) => 0.22 * Math.cbrt(s.mass);
+export const bodySize = (s: Pick<OscillationSettings, 'mass'>) =>
+  0.22 * Math.cbrt(s.mass);
 
-export function oscillationFraming(s: OscillationSettings) {
+export function oscillationFraming(
+  s: Pick<
+    OscillationSettings,
+    'kind' | 'mass' | 'stiffness' | 'amplitude' | 'length' | 'gravity'
+  >,
+) {
   if (s.kind === 'horizontal')
     return { center: [0.4, 0.28, 0] as const, width: 2.35, height: 1.6 };
   if (s.kind === 'pendulum')

@@ -10,7 +10,7 @@ export interface OscillationSettings {
   gravity: number;
   /** Viscous spring damping, b / (2 sqrt(mk)). Zero is lossless. */
   dampingRatio: number;
-  /** Quadratic bob drag, F = -c v |v|, in kg/m. Zero is lossless. */
+  /** Linear viscous air drag, F = -b v, in N·s/m. Zero is lossless. */
   dragCoefficient: number;
 }
 
@@ -21,6 +21,7 @@ export interface OscillationTrial {
   q: number;
   v: number;
   crossings: number[];
+  crossingCount: number;
   initialEnergy: number;
 }
 
@@ -31,11 +32,7 @@ export const SPRING_DAMPING = {
   critical: 1,
   strong: 1.8,
 } as const;
-export const PENDULUM_DRAG = {
-  light: 0.03,
-  medium: 0.12,
-  strong: 0.45,
-} as const;
+export const MAX_PENDULUM_AIR_RESISTANCE = 3;
 
 export function defaultOscillationSettings(
   kind: OscillationKind,
@@ -65,7 +62,7 @@ export function validateOscillationSettings(s: OscillationSettings): boolean {
         ['angle', 5, 60],
         ['gravity', 1, 20],
         ['dampingRatio', 0, 1.8],
-        ['dragCoefficient', 0, 0.45],
+        ['dragCoefficient', 0, MAX_PENDULUM_AIR_RESISTANCE],
       ] as const
     ).every(
       ([key, low, high]) =>
@@ -78,7 +75,9 @@ export function dampingCoefficient(s: OscillationSettings): number {
   return 2 * s.dampingRatio * Math.sqrt(s.mass * s.stiffness);
 }
 
-export function gravityStretch(s: OscillationSettings): number {
+export function gravityStretch(
+  s: Pick<OscillationSettings, 'kind' | 'mass' | 'gravity' | 'stiffness'>,
+): number {
   return s.kind === 'vertical' ? (s.mass * s.gravity) / s.stiffness : 0;
 }
 
@@ -112,8 +111,7 @@ export function oscillationAcceleration(
 ): number {
   if (s.kind === 'pendulum') {
     return (
-      (-s.gravity / s.length) * Math.sin(q) -
-      ((s.dragCoefficient * s.length) / s.mass) * v * Math.abs(v)
+      (-s.gravity / s.length) * Math.sin(q) - (s.dragCoefficient / s.mass) * v
     );
   }
   // For a vertical spring, gravity has already shifted equilibrium by mg/k.
@@ -128,7 +126,7 @@ export function oscillationEnergy(
   if (s.kind === 'pendulum') {
     return (
       0.5 * s.mass * (s.length * v) ** 2 +
-      s.mass * s.gravity * s.length * (1 - Math.cos(q))
+      2 * s.mass * s.gravity * s.length * Math.sin(q / 2) ** 2
     );
   }
   // Vertical potential includes elastic + gravitational energy, with zero at equilibrium.
@@ -148,6 +146,7 @@ export function createOscillationTrial(
     q,
     v: 0,
     crossings: [],
+    crossingCount: 0,
     initialEnergy: oscillationEnergy(s, q, 0),
   };
 }
@@ -176,8 +175,11 @@ export function advanceOscillation(
       b4 = oscillationAcceleration(s, q + a3 * dt, v + b3 * dt);
     next.q = q + (dt * (a1 + 2 * a2 + 2 * a3 + a4)) / 6;
     next.v = v + (dt * (b1 + 2 * b2 + 2 * b3 + b4)) / 6;
-    if (q > 0 && next.q <= 0)
+    if (q > 0 && next.q <= 0) {
       next.crossings.push(next.time + (dt * q) / (q - next.q));
+      next.crossingCount++;
+      if (next.crossings.length > 128) next.crossings.shift();
+    }
     next.time += dt;
   }
   return next;
@@ -194,14 +196,43 @@ export function measureOscillation(trial: OscillationTrial) {
     energy,
     dissipated: Math.max(0, trial.initialEnergy - energy),
     period: crossings.length < 2 ? null : crossings.at(-1)! - crossings.at(-2)!,
-    cycles: Math.max(0, crossings.length - 1),
+    cycles: Math.max(0, trial.crossingCount - 1),
     stretch: gravityStretch(s),
     // Signed force along +x, down, or the pendulum's positive tangential direction.
     restoringForce: pendulum
       ? -s.mass * s.gravity * Math.sin(q)
       : -s.stiffness * q,
     resistanceForce: pendulum
-      ? -s.dragCoefficient * (s.length * v) * Math.abs(s.length * v)
+      ? -s.dragCoefficient * s.length * v
       : -dampingCoefficient(s) * v,
   };
+}
+
+/** Changing air resistance does no work instantaneously: retain the full trial state. */
+export function setPendulumAirResistance(
+  trial: OscillationTrial,
+  coefficient: number,
+): OscillationTrial {
+  const settings = { ...trial.settings, dragCoefficient: coefficient };
+  if (settings.kind !== 'pendulum' || !validateOscillationSettings(settings))
+    throw new RangeError('Invalid pendulum air resistance');
+  return { ...trial, settings };
+}
+
+export function oscillationGraphWindow(s: OscillationSettings): number {
+  return s.kind === 'pendulum'
+    ? Math.max(20, 4 * undampedPeriod(s))
+    : 8 * undampedPeriod(s);
+}
+
+/** Observational rest: even peak angle/speed are below the displayed resolution.
+ * The solver and clock keep running; no state is snapped to zero. */
+export function pendulumAtEquilibrium(trial: OscillationTrial): boolean {
+  const s = trial.settings;
+  if (s.kind !== 'pendulum') return false;
+  const energy = oscillationEnergy(s, trial.q, trial.v);
+  const angleLimit =
+    2 * s.mass * s.gravity * s.length * Math.sin(Math.PI / 36000) ** 2;
+  const speedLimit = 0.5 * s.mass * 0.0005 ** 2;
+  return energy <= Math.min(angleLimit, speedLimit);
 }

@@ -10,6 +10,8 @@ import {
   oscillationEnergy,
   predictedOscillationPeriod,
   undampedPeriod,
+  pendulumAtEquilibrium,
+  setPendulumAirResistance,
 } from '../physics/equations/oscillation';
 
 describe('spring oscillation', () => {
@@ -148,16 +150,16 @@ describe('nonlinear pendulum', () => {
     );
   });
 
-  it('uses quadratic air drag opposing either direction of motion', () => {
+  it('uses linear viscous air drag opposing either direction of motion', () => {
     const s = {
       ...defaultOscillationSettings('pendulum'),
       angle: 60,
-      dragCoefficient: 0.45,
+      dragCoefficient: 0.6,
     };
     expect(oscillationAcceleration(s, 0, 2)).toBeLessThan(0);
     expect(oscillationAcceleration(s, 0, -2)).toBeGreaterThan(0);
     expect(oscillationAcceleration(s, 0, 4)).toBeCloseTo(
-      4 * oscillationAcceleration(s, 0, 2),
+      2 * oscillationAcceleration(s, 0, 2),
       12,
     );
     expect(oscillationAcceleration({ ...s, mass: 2 }, 0, 2)).toBeCloseTo(
@@ -169,6 +171,67 @@ describe('nonlinear pendulum', () => {
     );
     expect(end.energy).toBeLessThan(0.5);
     expect(end.period).not.toBeNull();
+  });
+
+  it('changes resistance continuously without resetting motion, energy, or time', () => {
+    const before = advanceOscillation(
+      createOscillationTrial(defaultOscillationSettings('pendulum')),
+      2.3,
+    );
+    const changed = setPendulumAirResistance(before, 0.37);
+    expect(changed.q).toBe(before.q);
+    expect(changed.v).toBe(before.v);
+    expect(changed.time).toBe(before.time);
+    expect(changed.crossings).toEqual(before.crossings);
+    expect(measureOscillation(changed).energy).toBe(
+      measureOscillation(before).energy,
+    );
+    const damped = advanceOscillation(changed, 3);
+    expect(measureOscillation(damped).energy).toBeLessThan(
+      before.initialEnergy,
+    );
+    const lossless = setPendulumAirResistance(damped, 0);
+    expect(
+      measureOscillation(advanceOscillation(lossless, 20)).energy,
+    ).toBeCloseTo(measureOscillation(lossless).energy, 8);
+    expect(() => setPendulumAirResistance(before, -0.1)).toThrow(RangeError);
+    expect(() => setPendulumAirResistance(before, 3.01)).toThrow(RangeError);
+  });
+
+  it('settles through drag while time continues, without mistaking a fast equilibrium crossing for rest', () => {
+    const s = { ...defaultOscillationSettings('pendulum'), dragCoefficient: 1 };
+    const start = createOscillationTrial(s);
+    expect(pendulumAtEquilibrium({ ...start, q: 0, v: 1 })).toBe(false);
+    const settled = advanceOscillation(start, 30);
+    expect(pendulumAtEquilibrium(settled)).toBe(true);
+    const later = advanceOscillation(settled, 10);
+    expect(later.time).toBeCloseTo(40, 8);
+    expect(Math.abs(later.q)).toBeLessThan(0.0001);
+    expect(measureOscillation(later).energy).toBeLessThan(
+      measureOscillation(settled).energy,
+    );
+    expect(
+      pendulumAtEquilibrium(
+        advanceOscillation(
+          createOscillationTrial({ ...s, dragCoefficient: 0 }),
+          30,
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it('supports long lossless runs with bounded crossing history and a cumulative cycle count', () => {
+    const s = defaultOscillationSettings('pendulum');
+    const trial = advanceOscillation(createOscillationTrial(s), 400);
+    expect(trial.time).toBeCloseTo(400, 6);
+    expect(trial.crossings).toHaveLength(128);
+    expect(trial.crossingCount).toBeGreaterThan(190);
+    expect(measureOscillation(trial).cycles).toBe(trial.crossingCount - 1);
+    expect(measureOscillation(trial).period).toBeCloseTo(undampedPeriod(s), 5);
+    expect(measureOscillation(trial).energy).toBeCloseTo(
+      trial.initialEnergy,
+      7,
+    );
   });
 });
 
